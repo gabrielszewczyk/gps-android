@@ -3,6 +3,9 @@ package com.example.gpsandroid;
 import android.Manifest;
 import android.content.pm.PackageManager;
 import android.os.Bundle;
+import android.preference.PreferenceManager;
+import android.widget.Button;
+import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.annotation.NonNull;
@@ -10,12 +13,38 @@ import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
 
+import org.osmdroid.config.Configuration;
+import org.osmdroid.tileprovider.tilesource.TileSourceFactory;
+import org.osmdroid.util.GeoPoint;
+import org.osmdroid.views.MapView;
+
 public class MainActivity extends AppCompatActivity {
+
+    private TextView tekstInfo;
+    private MapView mapa;
+    private Button przyciskCentruj;
+    private Button przyciskWyczysc;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+
+        Configuration.getInstance().load(getApplicationContext(), PreferenceManager.getDefaultSharedPreferences(getApplicationContext()));
+        Configuration.getInstance().setUserAgentValue(getPackageName());
+
         setContentView(R.layout.activity_main);
+
+        tekstInfo = findViewById(R.id.tekstInfo);
+        mapa = findViewById(R.id.mapa);
+        przyciskCentruj = findViewById(R.id.przyciskCentruj);
+        przyciskWyczysc = findViewById(R.id.przyciskWyczysc);
+
+        mapa.setTileSource(TileSourceFactory.MAPNIK);
+        mapa.setMultiTouchControls(true);
+
+        mapa.getController().setZoom(15.0);
+        GeoPoint punktStartowy = new GeoPoint(53.0138, 18.5984);
+        mapa.getController().setCenter(punktStartowy);
 
         sprawdzUprawnienia();
     }
@@ -35,5 +64,17 @@ public class MainActivity extends AppCompatActivity {
                 Toast.makeText(this, "Brak zgody na GPS", Toast.LENGTH_SHORT).show();
             }
         }
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        mapa.onResume();
+    }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        mapa.onPause();
     }
 }
