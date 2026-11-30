@@ -16,6 +16,7 @@ import androidx.core.content.ContextCompat;
 
 import org.osmdroid.config.Configuration;
 import org.osmdroid.tileprovider.tilesource.TileSourceFactory;
+import org.osmdroid.tileprovider.tilesource.XYTileSource;
 import org.osmdroid.util.GeoPoint;
 import org.osmdroid.views.MapView;
 
@@ -32,8 +33,6 @@ public class MainActivity extends AppCompatActivity {
 
         Context kontekst = getApplicationContext();
         Configuration.getInstance().load(kontekst, PreferenceManager.getDefaultSharedPreferences(kontekst));
-        Configuration.getInstance().setUserAgentValue(getPackageName());
-
         setContentView(R.layout.activity_main);
 
         tekstInfo = findViewById(R.id.tekstInfo);
@@ -41,7 +40,17 @@ public class MainActivity extends AppCompatActivity {
         przyciskCentruj = findViewById(R.id.przyciskCentruj);
         przyciskWyczysc = findViewById(R.id.przyciskWyczysc);
 
-        mapa.setTileSource(TileSourceFactory.MAPNIK);
+        XYTileSource cyclOSM = new XYTileSource(
+                "CyclOSM",
+                0, 20, 256, ".png",
+                new String[]{
+                        "https://a.tile-cyclosm.openstreetmap.fr/cyclosm/",
+                        "https://b.tile-cyclosm.openstreetmap.fr/cyclosm/",
+                        "https://c.tile-cyclosm.openstreetmap.fr/cyclosm/"
+                },
+                "© OpenStreetMap contributors, CyclOSM"
+        );
+        mapa.setTileSource(cyclOSM);
         mapa.setMultiTouchControls(true);
 
         mapa.getController().setZoom(15.0);
