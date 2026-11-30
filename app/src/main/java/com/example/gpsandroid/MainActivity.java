@@ -1,14 +1,22 @@
 package com.example.gpsandroid;
 
 import android.Manifest;
+import android.annotation.SuppressLint;
 import android.content.Context;
+import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.drawable.Drawable;
 import android.location.Location;
 import android.location.LocationListener;
 import android.location.LocationManager;
+import android.net.ConnectivityManager;
+import android.net.NetworkInfo;
+import android.net.Uri;
 import android.os.Bundle;
+import android.os.Environment;
 import android.preference.PreferenceManager;
 import android.view.MotionEvent;
 import android.widget.Button;
@@ -19,8 +27,11 @@ import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
+import androidx.core.content.FileProvider;
 import androidx.core.graphics.drawable.DrawableCompat;
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout;
+
+import com.google.android.material.navigationrail.NavigationRailView;
 
 import org.osmdroid.config.Configuration;
 import org.osmdroid.tileprovider.tilesource.XYTileSource;
@@ -28,21 +39,28 @@ import org.osmdroid.util.GeoPoint;
 import org.osmdroid.views.MapView;
 import org.osmdroid.views.overlay.Marker;
 
+import java.io.File;
+import java.io.FileOutputStream;
 import java.util.Locale;
 
 public class MainActivity extends AppCompatActivity {
 
     private TextView tekstInfo;
+    private TextView tekstStatusGps;
+    private TextView tekstStatusInternet;
     private MapView mapa;
     private Button przyciskCentruj;
     private Button przyciskWyczysc;
     private SwipeRefreshLayout odswiezanie;
+    private NavigationRailView menuNawigacji;
 
     private LocationManager menedzerLokalizacji;
     private LocationListener sluchaczLokalizacji;
     private Location ostatniaLokalizacja;
     private Marker znacznikPozycji;
+    private File zapisanyPlikMapy;
 
+    @SuppressLint("ClickableViewAccessibility")
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -52,10 +70,13 @@ public class MainActivity extends AppCompatActivity {
         setContentView(R.layout.activity_main);
 
         tekstInfo = findViewById(R.id.tekstInfo);
+        tekstStatusGps = findViewById(R.id.tekstStatusGps);
+        tekstStatusInternet = findViewById(R.id.tekstStatusInternet);
         mapa = findViewById(R.id.mapa);
         przyciskCentruj = findViewById(R.id.przyciskCentruj);
         przyciskWyczysc = findViewById(R.id.przyciskWyczysc);
         odswiezanie = findViewById(R.id.odswiezanie);
+        menuNawigacji = findViewById(R.id.menuNawigacji);
 
         XYTileSource cyclOSM = new XYTileSource(
                 "CyclOSM",
@@ -100,11 +121,135 @@ public class MainActivity extends AppCompatActivity {
         });
 
         odswiezanie.setOnRefreshListener(() -> {
+            odswiezStatusy();
             uruchomLokalizacje();
             odswiezanie.setRefreshing(false);
         });
 
+        menuNawigacji.setOnItemSelectedListener(item -> {
+            int id = item.getItemId();
+            if (id == R.id.menu_pozycja) {
+                if (ostatniaLokalizacja != null) {
+                    GeoPoint punkt = new GeoPoint(ostatniaLokalizacja.getLatitude(), ostatniaLokalizacja.getLongitude());
+                    mapa.getController().animateTo(punkt);
+                } else {
+                    Toast.makeText(MainActivity.this, "Brak dostepnej pozycji", Toast.LENGTH_SHORT).show();
+                }
+                return true;
+            } else if (id == R.id.menu_sms) {
+                wyslijSmsWspolrzedne();
+                return true;
+            } else if (id == R.id.menu_zapisz) {
+                zapiszZdjecieMapy();
+                return true;
+            } else if (id == R.id.menu_udostepnij) {
+                udostepnijWyniki();
+                return true;
+            }
+            return false;
+        });
+
         sprawdzUprawnienia();
+        odswiezStatusy();
+    }
+
+    // Sprawdzanie stanu GPS oraz polaczenia z internetem
+    private void odswiezStatusy() {
+        LocationManager lm = (LocationManager) getSystemService(Context.LOCATION_SERVICE);
+        boolean gpsWlaczony = lm != null && (lm.isProviderEnabled(LocationManager.GPS_PROVIDER) || lm.isProviderEnabled(LocationManager.NETWORK_PROVIDER));
+
+        ConnectivityManager cm = (ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE);
+        boolean internetWlaczony = false;
+        if (cm != null) {
+            NetworkInfo info = cm.getActiveNetworkInfo();
+            internetWlaczony = info != null && info.isConnected();
+        }
+
+        if (gpsWlaczony) {
+            tekstStatusGps.setText("GPS: OK");
+            tekstStatusGps.setTextColor(Color.GREEN);
+        } else {
+            tekstStatusGps.setText("GPS: BRAK");
+            tekstStatusGps.setTextColor(Color.RED);
+        }
+
+        if (internetWlaczony) {
+            tekstStatusInternet.setText("NET: OK");
+            tekstStatusInternet.setTextColor(Color.GREEN);
+        } else {
+            tekstStatusInternet.setText("NET: BRAK");
+            tekstStatusInternet.setTextColor(Color.RED);
+        }
+    }
+
+    private void wyslijSmsWspolrzedne() {
+        if (ostatniaLokalizacja == null) {
+            Toast.makeText(this, "Brak pozycji GPS do wyslania", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        String tresc = String.format(Locale.getDefault(),
+                "Moja pozycja GPS: Lat: %.5f, Lon: %.5f",
+                ostatniaLokalizacja.getLatitude(),
+                ostatniaLokalizacja.getLongitude());
+
+        Intent intencjaSms = new Intent(Intent.ACTION_VIEW);
+        intencjaSms.setData(Uri.parse("sms:"));
+        intencjaSms.putExtra("sms_body", tresc);
+        startActivity(intencjaSms);
+    }
+
+    private void zapiszZdjecieMapy() {
+        try {
+            Bitmap bitmapa = Bitmap.createBitmap(mapa.getWidth(), mapa.getHeight(), Bitmap.Config.ARGB_8888);
+            Canvas platno = new Canvas(bitmapa);
+            mapa.draw(platno);
+
+            File katalog = getExternalFilesDir(Environment.DIRECTORY_PICTURES);
+            zapisanyPlikMapy = new File(katalog, "mapa_gps_" + System.currentTimeMillis() + ".png");
+
+            new Thread(() -> {
+                try {
+                    FileOutputStream strumien = new FileOutputStream(zapisanyPlikMapy);
+                    bitmapa.compress(Bitmap.CompressFormat.PNG, 100, strumien);
+                    strumien.flush();
+                    strumien.close();
+                    runOnUiThread(() -> Toast.makeText(MainActivity.this, "Zapisano mape: " + zapisanyPlikMapy.getName(), Toast.LENGTH_SHORT).show());
+                } catch (Exception e) {
+                    runOnUiThread(() -> Toast.makeText(MainActivity.this, "Blad zapisu mapy", Toast.LENGTH_SHORT).show());
+                }
+            }).start();
+        } catch (Exception e) {
+            Toast.makeText(this, "Blad zapisu mapy", Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private void udostepnijWyniki() {
+        String tekstUdostepnienia = "Brak znanej pozycji GPS";
+        if (ostatniaLokalizacja != null) {
+            tekstUdostepnienia = String.format(Locale.getDefault(),
+                    "Moje wspolrzedne GPS:\nLat: %.5f\nLon: %.5f\nDostawca: %s",
+                    ostatniaLokalizacja.getLatitude(),
+                    ostatniaLokalizacja.getLongitude(),
+                    ostatniaLokalizacja.getProvider());
+        }
+
+        Intent intencjaUdostepnij = new Intent(Intent.ACTION_SEND);
+        intencjaUdostepnij.putExtra(Intent.EXTRA_TEXT, tekstUdostepnienia);
+
+        if (zapisanyPlikMapy != null && zapisanyPlikMapy.exists()) {
+            Uri uriObrazu = FileProvider.getUriForFile(
+                    this,
+                    getPackageName() + ".fileprovider",
+                    zapisanyPlikMapy
+            );
+            intencjaUdostepnij.setType("image/png");
+            intencjaUdostepnij.putExtra(Intent.EXTRA_STREAM, uriObrazu);
+            intencjaUdostepnij.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        } else {
+            intencjaUdostepnij.setType("text/plain");
+        }
+
+        startActivity(Intent.createChooser(intencjaUdostepnij, "Udostepnij pozycje GPS"));
     }
 
     // Obsluga lokalizacji GPS, odswiezania i markera
@@ -148,10 +293,13 @@ public class MainActivity extends AppCompatActivity {
             }
 
             @Override
-            public void onProviderEnabled(@NonNull String provider) {}
+            public void onProviderEnabled(@NonNull String provider) {
+                odswiezStatusy();
+            }
 
             @Override
             public void onProviderDisabled(@NonNull String provider) {
+                odswiezStatusy();
                 tekstInfo.setText("Lokalizacja zostala wylaczona");
             }
         };
@@ -235,6 +383,7 @@ public class MainActivity extends AppCompatActivity {
         super.onResume();
         mapa.onResume();
         uruchomLokalizacje();
+        odswiezStatusy();
     }
 
     @Override

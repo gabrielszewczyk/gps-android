@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <item
+        android:id="@+id/menu_pozycja"
+        android:icon="@drawable/ic_menu_pozycja"
+        android:title="Pozycja" />
+
+    <item
+        android:id="@+id/menu_sms"
+        android:icon="@drawable/ic_menu_sms"
+        android:title="SMS" />
+
+    <item
+        android:id="@+id/menu_zapisz"
+        android:icon="@drawable/ic_menu_zapisz"
+        android:title="Zapisz" />
+
+    <item
+        android:id="@+id/menu_udostepnij"
+        android:icon="@drawable/ic_menu_udostepnij"
+        android:title="Udostępnij" />
+
+</menu>
