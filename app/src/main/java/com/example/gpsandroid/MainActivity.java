@@ -10,6 +10,7 @@ import android.location.LocationListener;
 import android.location.LocationManager;
 import android.os.Bundle;
 import android.preference.PreferenceManager;
+import android.view.MotionEvent;
 import android.widget.Button;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -72,6 +73,16 @@ public class MainActivity extends AppCompatActivity {
         mapa.getController().setZoom(15.0);
         GeoPoint punktStartowy = new GeoPoint(53.0138, 18.5984);
         mapa.getController().setCenter(punktStartowy);
+
+        mapa.setOnTouchListener((v, event) -> {
+            int dzialanie = event.getAction();
+            if (dzialanie == MotionEvent.ACTION_DOWN) {
+                odswiezanie.setEnabled(false);
+            } else if (dzialanie == MotionEvent.ACTION_UP || dzialanie == MotionEvent.ACTION_CANCEL) {
+                odswiezanie.setEnabled(true);
+            }
+            return false;
+        });
 
         przyciskCentruj.setOnClickListener(v -> {
             if (ostatniaLokalizacja != null) {
