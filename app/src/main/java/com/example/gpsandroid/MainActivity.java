@@ -3,6 +3,8 @@ package com.example.gpsandroid;
 import android.Manifest;
 import android.content.Context;
 import android.content.pm.PackageManager;
+import android.graphics.Color;
+import android.graphics.drawable.Drawable;
 import android.location.Location;
 import android.location.LocationListener;
 import android.location.LocationManager;
@@ -16,12 +18,14 @@ import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
+import androidx.core.graphics.drawable.DrawableCompat;
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout;
 
 import org.osmdroid.config.Configuration;
 import org.osmdroid.tileprovider.tilesource.XYTileSource;
 import org.osmdroid.util.GeoPoint;
 import org.osmdroid.views.MapView;
+import org.osmdroid.views.overlay.Marker;
 
 import java.util.Locale;
 
@@ -36,6 +40,7 @@ public class MainActivity extends AppCompatActivity {
     private LocationManager menedzerLokalizacji;
     private LocationListener sluchaczLokalizacji;
     private Location ostatniaLokalizacja;
+    private Marker znacznikPozycji;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -79,6 +84,7 @@ public class MainActivity extends AppCompatActivity {
 
         przyciskWyczysc.setOnClickListener(v -> {
             mapa.getOverlays().clear();
+            znacznikPozycji = null;
             mapa.invalidate();
         });
 
@@ -90,7 +96,7 @@ public class MainActivity extends AppCompatActivity {
         sprawdzUprawnienia();
     }
 
-    // Obsluga lokalizacji GPS oraz odswiezania
+    // Obsluga lokalizacji GPS, odswiezania i markera
     private void sprawdzUprawnienia() {
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED &&
                 ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_COARSE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
@@ -180,6 +186,24 @@ public class MainActivity extends AppCompatActivity {
 
         GeoPoint punktUzytkownika = new GeoPoint(szerokosc, dlugosc);
         mapa.getController().setCenter(punktUzytkownika);
+
+        if (znacznikPozycji == null) {
+            znacznikPozycji = new Marker(mapa);
+            znacznikPozycji.setTitle("Moja pozycja");
+            znacznikPozycji.setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM);
+
+            Drawable ikonka = ContextCompat.getDrawable(this, org.osmdroid.library.R.drawable.marker_default);
+            if (ikonka != null) {
+                Drawable ikonkaCzerwona = DrawableCompat.wrap(ikonka).mutate();
+                DrawableCompat.setTint(ikonkaCzerwona, Color.RED);
+                znacznikPozycji.setIcon(ikonkaCzerwona);
+            }
+
+            mapa.getOverlays().add(znacznikPozycji);
+        }
+
+        znacznikPozycji.setPosition(punktUzytkownika);
+        mapa.invalidate();
     }
 
     @Override
@@ -207,5 +231,11 @@ public class MainActivity extends AppCompatActivity {
         super.onPause();
         mapa.onPause();
         zatrzymajLokalizacje();
+    }
+
+    @Override
+    protected void onDestroy() {
+        super.onDestroy();
+        mapa.onDetach();
     }
 }
