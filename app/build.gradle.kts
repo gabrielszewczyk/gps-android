@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
 }
@@ -16,6 +18,18 @@ android {
         versionName = "1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+
+        val localProperties = Properties()
+        val localPropertiesFile = rootProject.file("local.properties")
+        if (localPropertiesFile.exists()) {
+            localPropertiesFile.inputStream().use { localProperties.load(it) }
+        }
+        val apiKey = localProperties.getProperty("OPEN_WEATHER_API_KEY") ?: "69189df153a88fa6083bbed9e5cb325b"
+        resValue("string", "open_weather_api_key", apiKey)
+    }
+
+    buildFeatures {
+        resValues = true
     }
 
     buildTypes {

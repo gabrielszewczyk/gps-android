@@ -58,11 +58,25 @@
                 android:paddingStart="12dp"
                 android:paddingTop="2dp"
                 android:paddingEnd="12dp"
-                android:paddingBottom="8dp"
+                android:paddingBottom="4dp"
                 android:text="Czekam na GPS..."
                 app:layout_constraintEnd_toEndOf="parent"
                 app:layout_constraintStart_toStartOf="parent"
                 app:layout_constraintTop_toBottomOf="@id/tekstStatusGps" />
+
+            <TextView
+                android:id="@+id/tekstPogoda"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:paddingStart="12dp"
+                android:paddingTop="2dp"
+                android:paddingEnd="12dp"
+                android:paddingBottom="6dp"
+                android:text="Pogoda: Brak danych"
+                android:textStyle="italic"
+                app:layout_constraintEnd_toEndOf="parent"
+                app:layout_constraintStart_toStartOf="parent"
+                app:layout_constraintTop_toBottomOf="@id/tekstInfo" />
 
             <com.google.android.material.card.MaterialCardView
                 android:id="@+id/kartaMapy"
@@ -76,7 +90,7 @@
                 app:layout_constraintBottom_toTopOf="@id/ukladPrzyciski"
                 app:layout_constraintEnd_toEndOf="parent"
                 app:layout_constraintStart_toStartOf="parent"
-                app:layout_constraintTop_toBottomOf="@id/tekstInfo">
+                app:layout_constraintTop_toBottomOf="@id/tekstPogoda">
 
                 <org.osmdroid.views.MapView
                     android:id="@+id/mapa"

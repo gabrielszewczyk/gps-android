@@ -33,14 +33,19 @@ import androidx.swiperefreshlayout.widget.SwipeRefreshLayout;
 
 import com.google.android.material.navigationrail.NavigationRailView;
 
+import org.json.JSONObject;
 import org.osmdroid.config.Configuration;
 import org.osmdroid.tileprovider.tilesource.XYTileSource;
 import org.osmdroid.util.GeoPoint;
 import org.osmdroid.views.MapView;
 import org.osmdroid.views.overlay.Marker;
 
+import java.io.BufferedReader;
 import java.io.File;
 import java.io.FileOutputStream;
+import java.io.InputStreamReader;
+import java.net.HttpURLConnection;
+import java.net.URL;
 import java.util.Locale;
 
 public class MainActivity extends AppCompatActivity {
@@ -48,6 +53,7 @@ public class MainActivity extends AppCompatActivity {
     private TextView tekstInfo;
     private TextView tekstStatusGps;
     private TextView tekstStatusInternet;
+    private TextView tekstPogoda;
     private MapView mapa;
     private Button przyciskCentruj;
     private Button przyciskWyczysc;
@@ -72,6 +78,7 @@ public class MainActivity extends AppCompatActivity {
         tekstInfo = findViewById(R.id.tekstInfo);
         tekstStatusGps = findViewById(R.id.tekstStatusGps);
         tekstStatusInternet = findViewById(R.id.tekstStatusInternet);
+        tekstPogoda = findViewById(R.id.tekstPogoda);
         mapa = findViewById(R.id.mapa);
         przyciskCentruj = findViewById(R.id.przyciskCentruj);
         przyciskWyczysc = findViewById(R.id.przyciskWyczysc);
@@ -123,6 +130,9 @@ public class MainActivity extends AppCompatActivity {
         odswiezanie.setOnRefreshListener(() -> {
             odswiezStatusy();
             uruchomLokalizacje();
+            if (ostatniaLokalizacja != null) {
+                pobierzPogode(ostatniaLokalizacja.getLatitude(), ostatniaLokalizacja.getLongitude());
+            }
             odswiezanie.setRefreshing(false);
         });
 
@@ -135,6 +145,14 @@ public class MainActivity extends AppCompatActivity {
                 } else {
                     Toast.makeText(MainActivity.this, "Brak dostepnej pozycji", Toast.LENGTH_SHORT).show();
                 }
+                return true;
+            } else if (id == R.id.menu_pogoda) {
+                Intent intencjaPogoda = new Intent(MainActivity.this, WeatherActivity.class);
+                if (ostatniaLokalizacja != null) {
+                    intencjaPogoda.putExtra("szerokosc", ostatniaLokalizacja.getLatitude());
+                    intencjaPogoda.putExtra("dlugosc", ostatniaLokalizacja.getLongitude());
+                }
+                startActivity(intencjaPogoda);
                 return true;
             } else if (id == R.id.menu_sms) {
                 wyslijSmsWspolrzedne();
@@ -158,12 +176,7 @@ public class MainActivity extends AppCompatActivity {
         LocationManager lm = (LocationManager) getSystemService(Context.LOCATION_SERVICE);
         boolean gpsWlaczony = lm != null && (lm.isProviderEnabled(LocationManager.GPS_PROVIDER) || lm.isProviderEnabled(LocationManager.NETWORK_PROVIDER));
 
-        ConnectivityManager cm = (ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE);
-        boolean internetWlaczony = false;
-        if (cm != null) {
-            NetworkInfo info = cm.getActiveNetworkInfo();
-            internetWlaczony = info != null && info.isConnected();
-        }
+        boolean internetWlaczony = czyJestInternet();
 
         if (gpsWlaczony) {
             tekstStatusGps.setText("GPS: OK");
@@ -180,6 +193,65 @@ public class MainActivity extends AppCompatActivity {
             tekstStatusInternet.setText("NET: BRAK");
             tekstStatusInternet.setTextColor(Color.RED);
         }
+    }
+
+    private boolean czyJestInternet() {
+        ConnectivityManager cm = (ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE);
+        if (cm != null) {
+            NetworkInfo info = cm.getActiveNetworkInfo();
+            return info != null && info.isConnected();
+        }
+        return false;
+    }
+
+    private void pobierzPogode(double szerokosc, double dlugosc) {
+        if (!czyJestInternet()) {
+            tekstPogoda.setText("Pogoda: brak polaczenia z internetem");
+            return;
+        }
+
+        new Thread(() -> {
+            try {
+                String apiKey = getString(R.string.open_weather_api_key).trim();
+                String urlString = String.format(Locale.US,
+                        "https://api.openweathermap.org/data/2.5/weather?lat=%.5f&lon=%.5f&appid=%s&units=metric&lang=pl",
+                        szerokosc, dlugosc, apiKey);
+                URL url = new URL(urlString);
+                HttpURLConnection polaczenie = (HttpURLConnection) url.openConnection();
+                polaczenie.setRequestMethod("GET");
+                polaczenie.setConnectTimeout(5000);
+                polaczenie.setReadTimeout(5000);
+
+                int odpowiedzKod = polaczenie.getResponseCode();
+                if (odpowiedzKod == 200) {
+                    BufferedReader czytnik = new BufferedReader(new InputStreamReader(polaczenie.getInputStream()));
+                    StringBuilder odpowiedz = new StringBuilder();
+                    String linia;
+                    while ((linia = czytnik.readLine()) != null) {
+                        odpowiedz.append(linia);
+                    }
+                    czytnik.close();
+
+                    JSONObject json = new JSONObject(odpowiedz.toString());
+                    JSONObject mainObj = json.getJSONObject("main");
+                    double temp = mainObj.getDouble("temp");
+                    JSONObject windObj = json.getJSONObject("wind");
+                    double wiatr = windObj.getDouble("speed");
+
+                    String wynikPogody = String.format(Locale.getDefault(),
+                            "Pogoda: Temp: %.1f°C, Wiatr: %.1f m/s", temp, wiatr);
+
+                    runOnUiThread(() -> tekstPogoda.setText(wynikPogody));
+                } else if (odpowiedzKod == 401) {
+                    runOnUiThread(() -> tekstPogoda.setText("Pogoda: Aktywacja klucza OpenWeather (401)"));
+                } else {
+                    runOnUiThread(() -> tekstPogoda.setText("Pogoda: blad serwera pogodowego"));
+                }
+                polaczenie.disconnect();
+            } catch (Exception e) {
+                runOnUiThread(() -> tekstPogoda.setText("Pogoda: blad pobierania danych"));
+            }
+        }).start();
     }
 
     private void wyslijSmsWspolrzedne() {
@@ -336,6 +408,7 @@ public class MainActivity extends AppCompatActivity {
             tekstInfo.setText("Brak dostepnej lokalizacji");
             return;
         }
+        boolean czyPierwszyRaz = (ostatniaLokalizacja == null);
         ostatniaLokalizacja = lokalizacja;
         double szerokosc = lokalizacja.getLatitude();
         double dlugosc = lokalizacja.getLongitude();
@@ -363,6 +436,10 @@ public class MainActivity extends AppCompatActivity {
 
         znacznikPozycji.setPosition(punktUzytkownika);
         mapa.invalidate();
+
+        if (czyPierwszyRaz) {
+            pobierzPogode(szerokosc, dlugosc);
+        }
     }
 
     @Override

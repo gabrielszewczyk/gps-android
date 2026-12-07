@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <dimen name="padding_maly">4dp</dimen>
+    <dimen name="padding_sredni">8dp</dimen>
+    <dimen name="padding_duzy">12dp</dimen>
+    <dimen name="zaokraglenie_karty">12dp</dimen>
+    <dimen name="cien_karty">2dp</dimen>
+</resources>

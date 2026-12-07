@@ -7,6 +7,11 @@
         android:title="Pozycja" />
 
     <item
+        android:id="@+id/menu_pogoda"
+        android:icon="@drawable/ic_menu_pogoda"
+        android:title="Pogoda" />
+
+    <item
         android:id="@+id/menu_sms"
         android:icon="@drawable/ic_menu_sms"
         android:title="SMS" />
